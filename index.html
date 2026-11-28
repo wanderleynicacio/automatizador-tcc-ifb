@@ -761,21 +761,29 @@ function exibirDocumento(tipoSelecionado) {
   statusDownload.textContent = "";
 }
 
+function mostrarTela(tipo) {
+  const anterior = tipoAtual;
+  tipoAtual = Object.hasOwn(modelos, tipo) ? tipo : "";
+  inicio.hidden = Boolean(tipoAtual);
+  formulario.hidden = !tipoAtual;
+  if (tipoAtual) {
+    exibirDocumento(tipoAtual);
+    tituloDocumento.focus();
+  } else if (anterior) {
+    opcoesDocumento.find(({ dataset }) => dataset.tipo === anterior)?.focus();
+  }
+}
+
 for (const opcao of opcoesDocumento) {
   opcao.addEventListener("click", () => {
-    tipoAtual = opcao.dataset.tipo;
-    exibirDocumento(tipoAtual);
-    inicio.hidden = true;
-    formulario.hidden = false;
-    tituloDocumento.focus();
+    const tipo = opcao.dataset.tipo;
+    history.pushState({ anexoTcc: tipo }, "");
+    mostrarTela(tipo);
   });
 }
-voltarInicio.addEventListener("click", () => {
-  formulario.hidden = true;
-  inicio.hidden = false;
-  opcoesDocumento.find(({ dataset }) => dataset.tipo === tipoAtual)?.focus();
-  tipoAtual = "";
-});
+window.addEventListener("popstate", (evento) => mostrarTela(evento.state?.anexoTcc));
+voltarInicio.addEventListener("click", () => history.back());
+if (history.state?.anexoTcc) mostrarTela(history.state.anexoTcc);
 
 const responsaveis = ["Docente", "Orientador"];
 for (const responsavel of responsaveis) {
