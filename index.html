@@ -23,6 +23,22 @@ main {
 
 header p { margin: 0; color: #365944; }
 h1 { margin: .5rem 0 2rem; font-size: clamp(1.65rem, 5vw, 2.4rem); }
+#titulo-inicio, #titulo-documento {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+  line-height: 1.35;
+  font-weight: 650;
+}
+.lista-documentos { display: grid; gap: .65rem; }
+.lista-documentos button, #voltar-inicio {
+  margin-top: 0;
+  border: 1px solid #718578;
+  background: #f3f7f4;
+  color: #182821;
+  text-align: left;
+}
+.lista-documentos button:hover, #voltar-inicio:hover { background: #e2efe6; }
+#voltar-inicio { margin-bottom: 1rem; }
 
 .campos {
   display: grid;
@@ -111,7 +127,7 @@ button:disabled { opacity: .65; cursor: wait; }
   <main>
     <header>
       <p>IFB · Campus Samambaia · Engenharia Civil</p>
-      <h1 id="titulo-documento">Anexo 1 — Solicitação de orientação</h1>
+      <h1>Documentos de TCC</h1>
     </header>
     <div class="acoes-cadastro">
       <button type="button" id="salvar-cadastro">Salvar cadastro</button>
@@ -119,20 +135,23 @@ button:disabled { opacity: .65; cursor: wait; }
       <input type="file" id="arquivo-cadastro" accept=".json,application/json" hidden>
     </div>
     <p id="status-cadastro" role="status"></p>
-    <form id="solicitacao">
+    <section id="inicio" aria-labelledby="titulo-inicio">
+      <h2 id="titulo-inicio" tabindex="-1">Escolha um documento</h2>
+      <div class="lista-documentos">
+        <button type="button" data-tipo="orientacao">Anexo 1 — Solicitação de orientação</button>
+        <button type="button" data-tipo="aprovacao" data-titulo="Ficha de aprovação em banca examinadora">Anexo 2 — Ficha de aprovação em banca examinadora</button>
+        <button type="button" data-tipo="defesa">Anexo 3 — Solicitação de defesa</button>
+        <button type="button" data-tipo="avaliacao">Anexo 4 — Ata de avaliação da banca examinadora</button>
+        <button type="button" data-tipo="ata">Anexo 5 — Ata de defesa de Trabalho de Conclusão de Curso</button>
+      </div>
+    </section>
+    <form id="solicitacao" hidden>
+      <button type="button" id="voltar-inicio">Escolher outro documento</button>
+      <h2 id="titulo-documento" tabindex="-1"></h2>
       <label class="selecionar-documento">Etapa do cadastro
         <select id="etapa-cadastro" name="componente">
           <option value="01">TCC 1</option>
           <option value="02">TCC 2</option>
-        </select>
-      </label>
-      <label class="selecionar-documento">Documento
-        <select id="documento">
-          <option value="orientacao">Anexo 1 — Solicitação de orientação</option>
-          <option value="aprovacao" data-titulo="Ficha de aprovação em banca examinadora">Anexo 2 — Ficha de aprovação em banca examinadora</option>
-          <option value="defesa">Anexo 3 — Solicitação de defesa</option>
-          <option value="avaliacao">Anexo 4 — Ata de avaliação da banca examinadora</option>
-          <option value="ata">Anexo 5 — Ata de defesa de Trabalho de Conclusão de Curso</option>
         </select>
       </label>
       <div class="campos">
@@ -240,7 +259,7 @@ button:disabled { opacity: .65; cursor: wait; }
       </fieldset>
       <datalist id="professores"></datalist>
       <datalist id="estudantes"></datalist>
-      <button type="submit">Baixar Word (.docx)</button>
+      <button type="submit" id="baixar-word">Baixar Word (.docx)</button>
       <button type="submit" id="gerar-suap">Gerar HTML para o SUAP</button>
       <button type="submit" id="gerar-previa">Prévia e PDF</button>
       <button type="button" id="abrir-zip">Baixar vários em ZIP</button>
@@ -667,11 +686,15 @@ dialogoPrevia.addEventListener("close", () => {
 "use strict";
 
 const formulario = document.querySelector("#solicitacao");
-const botao = formulario.querySelector("button");
+const botao = document.querySelector("#baixar-word");
 const statusDownload = document.querySelector("#status");
 const documentoXml = "word/document.xml";
 const tipoDocx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-const seletorDocumento = document.querySelector("#documento");
+const inicio = document.querySelector("#inicio");
+const tituloDocumento = document.querySelector("#titulo-documento");
+const opcoesDocumento = Array.from(inicio.querySelectorAll("[data-tipo]"));
+const voltarInicio = document.querySelector("#voltar-inicio");
+let tipoAtual = "";
 const modelos = {
   orientacao: {
     arquivo: modeloAnexo1,
@@ -720,27 +743,39 @@ const resultadosAta = {
   reprovado: "reprovado",
 };
 
-function exibirDocumento() {
-  const comPresidente = ["aprovacao", "ata"].includes(seletorDocumento.value);
+function exibirDocumento(tipoSelecionado) {
+  const comPresidente = ["aprovacao", "ata"].includes(tipoSelecionado);
   for (const tipo of Object.keys(modelos)) {
     const secao = document.getElementById(tipo);
-    secao.hidden = secao.disabled = tipo !== seletorDocumento.value;
+    secao.hidden = secao.disabled = tipo !== tipoSelecionado;
   }
   for (const rotulo of formulario.querySelectorAll("[data-documentos]")) {
-    const oculto = !rotulo.dataset.documentos.split(" ").includes(seletorDocumento.value);
+    const oculto = !rotulo.dataset.documentos.split(" ").includes(tipoSelecionado);
     rotulo.hidden = rotulo.querySelector("input, select").disabled = oculto;
   }
-  const opcao = seletorDocumento.selectedOptions[0];
-  document.querySelector("#titulo-documento").textContent =
-    opcao.dataset.titulo ?? opcao.textContent;
+  const opcao = opcoesDocumento.find(({ dataset }) => dataset.tipo === tipoSelecionado);
+  tituloDocumento.textContent = opcao?.dataset.titulo ?? opcao?.textContent ?? "";
   document.querySelector("#rotulo-orientador").textContent = comPresidente
     ? "Nome completo do orientador (presidente da banca)"
     : "Nome completo do orientador";
   statusDownload.textContent = "";
 }
 
-seletorDocumento.addEventListener("change", exibirDocumento);
-exibirDocumento();
+for (const opcao of opcoesDocumento) {
+  opcao.addEventListener("click", () => {
+    tipoAtual = opcao.dataset.tipo;
+    exibirDocumento(tipoAtual);
+    inicio.hidden = true;
+    formulario.hidden = false;
+    tituloDocumento.focus();
+  });
+}
+voltarInicio.addEventListener("click", () => {
+  formulario.hidden = true;
+  inicio.hidden = false;
+  opcoesDocumento.find(({ dataset }) => dataset.tipo === tipoAtual)?.focus();
+  tipoAtual = "";
+});
 
 const responsaveis = ["Docente", "Orientador"];
 for (const responsavel of responsaveis) {
@@ -879,7 +914,8 @@ function baixarArquivo(arquivo, nome) {
 
 formulario.addEventListener("submit", async (evento) => {
   evento.preventDefault();
-  const tipo = seletorDocumento.value;
+  const tipo = tipoAtual;
+  if (!tipo) return;
   const gerarSuap = evento.submitter?.id === "gerar-suap";
   const gerarPrevia = evento.submitter?.id === "gerar-previa";
   const modelo = modelos[tipo];
@@ -901,7 +937,7 @@ formulario.addEventListener("submit", async (evento) => {
   }
 
   botao.disabled = true;
-  seletorDocumento.disabled = true;
+  voltarInicio.disabled = true;
   statusDownload.textContent = "Gerando o documento…";
   try {
     baixarArquivo(await gerarWord(modelo, dados), modelo.nome);
@@ -918,7 +954,7 @@ formulario.addEventListener("submit", async (evento) => {
     statusDownload.textContent = "Não foi possível gerar o Word. Verifique se os arquivos do projeto estão na pasta original.";
   } finally {
     botao.disabled = false;
-    seletorDocumento.disabled = false;
+    voltarInicio.disabled = false;
   }
 });
 
@@ -926,13 +962,13 @@ const dialogoZip = document.querySelector("#dialogo-zip");
 const statusZip = document.querySelector("#status-zip");
 const baixarZip = document.querySelector("#baixar-zip");
 const fecharZip = document.querySelector("#fechar-zip");
-const anexosZip = Array.from(seletorDocumento.options, (opcao) => {
+const anexosZip = opcoesDocumento.map((opcao) => {
   const rotulo = document.createElement("label");
   const caixa = document.createElement("input");
   caixa.type = "checkbox";
   rotulo.append(caixa, opcao.textContent);
   dialogoZip.querySelector("fieldset").append(rotulo);
-  return { tipo: opcao.value, nome: opcao.textContent, caixa };
+  return { tipo: opcao.dataset.tipo, nome: opcao.textContent, caixa };
 });
 
 document.querySelector("#abrir-zip").addEventListener("click", () => {
@@ -951,13 +987,11 @@ baixarZip.addEventListener("click", async () => {
     return;
   }
 
-  const original = seletorDocumento.value;
   const pendencias = [];
   const documentos = [];
   try {
     for (const { tipo, nome } of selecionados) {
-      seletorDocumento.value = tipo;
-      exibirDocumento();
+      exibirDocumento(tipo);
       const invalido = Array.from(formulario.elements).find((campo) =>
         campo.willValidate && !campo.validity.valid);
       const dados = invalido ? null : prepararDados(tipo);
@@ -965,8 +999,7 @@ baixarZip.addEventListener("click", async () => {
       else pendencias.push(nome + " — " + (invalido ? mensagemCampo(invalido) : statusDownload.textContent));
     }
   } finally {
-    seletorDocumento.value = original;
-    exibirDocumento();
+    exibirDocumento(tipoAtual);
   }
   if (pendencias.length) {
     statusZip.textContent = "Confira os documentos com pendências antes de baixar:\n" + pendencias.join("\n");
